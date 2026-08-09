@@ -1,4 +1,4 @@
-// chatbot.js - Complete AI with Booking Info
+// chatbot.js - Fixed with Strict Medical Term Matching
 window.chatBot = {
     approvedFAQs: [],
     
@@ -91,106 +91,82 @@ window.chatBot = {
         if (lower.includes('bye') || lower.includes('goodbye') || lower.includes('salamat ulit')) {
             return "Thank you for contacting us. Have a wonderful day!";
         }
-        if (lower.includes('who are you') || lower.includes('ano ka') || lower.includes('assistant')) {
-            return "I am the ERS virtual assistant. I can answer questions about our clinic, services, doctors, and appointments.";
-        }
         return null;
     },
 
     getWebsiteInfo: function(text) {
         const lower = text.toLowerCase();
         
-        // NEW: Booking/Appointment Info
-        if (lower.includes('book') || lower.includes('appointment') || lower.includes('schedule') || lower.includes('reserve') || lower.includes('pa book') || lower.includes('mag book') || lower.includes('pwede') || lower.includes('how to book')) {
-            return "To book an appointment, you can click the 'Book Appointment' button at the top of our website, or call us at +63 970 471 6507. We're open Monday to Saturday, 8 AM to 5 PM.";
+        if (lower.includes('book') || lower.includes('appointment') || lower.includes('schedule') || lower.includes('reserve') || lower.includes('pa book')) {
+            return "To book an appointment, you can click the 'Book Appointment' button at the top of our website, or call us at +63 970 471 6507.";
         }
-        
-        if (lower.includes('where') || lower.includes('location') || lower.includes('address') || lower.includes('saan') || lower.includes('nasaan') || lower.includes('map')) {
+        if (lower.includes('where') || lower.includes('location') || lower.includes('address') || lower.includes('saan')) {
             return "We are located at Trece Martires - Indang Road, Trece Martires City, Cavite 4109.";
         }
-        
-        if (lower.includes('contact') || lower.includes('number') || lower.includes('call') || lower.includes('phone') || lower.includes('email') || lower.includes('tawag')) {
-            return "You can reach us at Mobile: +63 970 471 6507, Landline: +63 (46) 419-0201, or Email: ersmaternityclinic@gmail.com.";
-        }
-        
-        if (lower.includes('hour') || lower.includes('time') || lower.includes('open') || lower.includes('close') || lower.includes('oras') || lower.includes('bukas')) {
+        if (lower.includes('hour') || lower.includes('time') || lower.includes('open') || lower.includes('oras')) {
             return "We are open Monday to Saturday from 8:00 AM to 5:00 PM. We are closed on Sundays.";
         }
-        
-        if (lower.includes('doctor') || lower.includes('physician') || lower.includes('sino') || lower.includes('dr.')) {
+        if (lower.includes('doctor') || lower.includes('sino') || lower.includes('dr.')) {
             return "Our attending physicians are Dr. Evalyn Rivera-Castillo and Dr. Elli Sinsay.";
         }
-        
-        if (lower.includes('service') || lower.includes('offer') || lower.includes('do you have') || lower.includes('meron') || lower.includes('treatment')) {
+        if (lower.includes('service') || lower.includes('offer') || lower.includes('meron')) {
             return "We offer Prenatal Care, Postpartum Care, Pediatric Care, Newborn Care, Vaccinations, Ultrasound, and General Check-ups.";
         }
-        
-        if (lower.includes('portal') || lower.includes('record') || lower.includes('result') || lower.includes('login')) {
-            return "You can access your medical records and results through our Patient Portal on the website.";
-        }
-        
-        if (lower.includes('blog') || lower.includes('article') || lower.includes('read') || lower.includes('tips')) {
-            return "We have a Blog section on our website with helpful articles about maternity and pediatric care.";
-        }
-
         return null;
-    },
-
-    detectIntent: function(text) {
-        const lower = text.toLowerCase();
-        if (lower.includes('magkano') || lower.includes('price') || lower.includes('cost') || lower.includes('how much') || lower.includes('bayad')) {
-            return 'price';
-        }
-        if (lower.includes('mayroon') || lower.includes('meron') || lower.includes('may ') || lower.includes('do you have') || lower.includes('available') || lower.includes('offer')) {
-            return 'availability';
-        }
-        return 'general';
-    },
-
-    convertInstructionToResponse: function(text) {
-        const lower = text.toLowerCase();
-        if (lower.includes('tell the customer to call') || lower.includes('tell them to call')) {
-            return "For more information, please call us at +63 970 471 6507.";
-        }
-        if (lower.includes('tell the patient')) {
-            return text.replace(/tell the patient/gi, 'please').replace(/to call/gi, 'call');
-        }
-        return text;
     },
 
     findBestAnswer: function(question) {
         const lower = question.toLowerCase();
         
+        // Check basic responses first
         const basicResponse = this.getBasicResponse(question);
         if (basicResponse) return basicResponse;
 
+        // Check website info
         const websiteInfo = this.getWebsiteInfo(question);
         if (websiteInfo) return websiteInfo;
 
-        const intent = this.detectIntent(question);
-        const qWords = lower.split(/\s+/).filter(w => w.length > 2);
-        
+        // Search FAQs with STRICT medical term matching
         let bestMatch = null;
         let bestScore = 0;
 
         for (let faq of this.approvedFAQs) {
             const faqLower = faq.question.toLowerCase();
-            const fWords = faqLower.split(/\s+/).filter(w => w.length > 2);
             let score = 0;
 
-            if (lower.includes(faqLower) || faqLower.includes(lower)) score += 100;
+            // EXACT medical term priority - if question has NSD, ONLY match NSD FAQs
+            const questionHasNSD = lower.includes('nsd');
+            const questionHasCS = lower.includes('cs') || lower.includes('c-section');
+            const questionHasCheckup = lower.includes('check') || lower.includes('checkup');
+            
+            const faqHasNSD = faqLower.includes('nsd');
+            const faqHasCS = faqLower.includes('cs') || faqLower.includes('c-section');
+            const faqHasCheckup = faqLower.includes('check') || faqLower.includes('checkup');
 
+            // CRITICAL: If question is about NSD but FAQ is NOT about NSD, give huge penalty
+            if (questionHasNSD && !faqHasNSD) score -= 1000;
+            if (questionHasCS && !faqHasCS) score -= 1000;
+            if (questionHasCheckup && !faqHasCheckup) score -= 1000;
+
+            // Bonus if medical terms match
+            if (questionHasNSD && faqHasNSD) score += 1000;
+            if (questionHasCS && faqHasCS) score += 1000;
+            if (questionHasCheckup && faqHasCheckup) score += 1000;
+
+            // Word matching
+            const qWords = lower.split(' ');
+            const fWords = faqLower.split(' ');
             for (let qw of qWords) {
-                for (let fw of fWords) {
-                    if (qw === fw) score += 10;
-                    else if (qw.includes(fw) || fw.includes(qw)) score += 5;
+                if (qw.length > 3) {
+                    for (let fw of fWords) {
+                        if (qw === fw) score += 10;
+                        else if (qw.includes(fw) || fw.includes(qw)) score += 5;
+                    }
                 }
             }
 
-            if (lower.includes('cs') && faqLower.includes('cs')) score += 50;
-            if (lower.includes('nsd') && faqLower.includes('nsd')) score += 50;
-            if (lower.includes('check') && faqLower.includes('check')) score += 50;
-            if (lower.includes('checkup') && faqLower.includes('checkup')) score += 50;
+            // Exact phrase match
+            if (lower.includes(faqLower) || faqLower.includes(lower)) score += 100;
 
             if (score > bestScore) {
                 bestScore = score;
@@ -198,12 +174,10 @@ window.chatBot = {
             }
         }
 
-        if (bestMatch && bestScore > 0) {
-            let finalAnswer = this.convertInstructionToResponse(bestMatch.approved_answer);
-            if (intent === 'availability' && (finalAnswer.toLowerCase().includes('price') || finalAnswer.match(/\d+/))) {
-                return "Yes, we offer that service. " + finalAnswer;
-            }
-            return finalAnswer;
+        console.log('Best match:', bestMatch ? bestMatch.question : 'None', 'Score:', bestScore);
+
+        if (bestMatch && bestScore > -100) {
+            return bestMatch.approved_answer;
         }
         
         return "I'm not sure about that. Please call us at +63 970 471 6507 for more information.";
